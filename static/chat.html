@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chat - 智能体中台</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #F9FAFB;
+        }
+
+        .iframe-container {
+            height: calc(100vh - 64px);
+        }
+
+        .skeleton {
+            animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: .5;
+            }
+        }
+    </style>
+</head>
+
+<body class="antialiased h-screen overflow-hidden flex flex-col">
+    <div id="app" class="flex flex-col h-full">
+        <!-- Header -->
+        <header class="h-14 bg-white border-b border-gray-200 flex items-center px-4 flex-shrink-0 z-10">
+            <button @click="goBack" class="p-2 rounded-lg hover:bg-gray-100 text-gray-600 transition-colors mr-2">
+                <i data-lucide="arrow-left" class="h-5 w-5"></i>
+            </button>
+            <div v-if="agent" class="flex items-center gap-3">
+                <div class="h-8 w-8 rounded-lg flex items-center justify-center text-sm shadow-sm"
+                    :style="{ backgroundColor: agent.icon_background || '#f3f4f6' }">
+                    {{ getEmoji(agent.icon) }}
+                </div>
+                <h1 class="font-medium text-gray-900">{{ agent.name }}</h1>
+            </div>
+            <div v-else class="h-4 w-32 bg-gray-200 rounded animate-pulse ml-2"></div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="flex-1 relative bg-white">
+            <!-- Skeleton Loader -->
+            <div v-if="loading"
+                class="absolute inset-0 z-0 flex flex-col items-center justify-center bg-white space-y-4">
+                <div class="w-12 h-12 bg-gray-200 rounded-full skeleton"></div>
+                <div class="space-y-2 text-center">
+                    <div class="h-4 w-48 bg-gray-200 rounded skeleton"></div>
+                    <div class="h-3 w-32 bg-gray-200 rounded skeleton mx-auto"></div>
+                </div>
+            </div>
+
+            <!-- Iframe -->
+            <iframe v-if="agent" :src="agent.iframe_url" class="w-full h-full border-0 absolute inset-0 z-1"
+                :class="{ 'opacity-0': loading, 'opacity-100': !loading }"
+                allow="microphone; camera; clipboard-read; clipboard-write;" @load="onIframeLoad"></iframe>
+        </main>
+    </div>
+
+    <script>
+        const { createApp, ref, onMounted } = Vue;
+
+        createApp({
+            setup() {
+                const agent = ref(null);
+                const loading = ref(true);
+
+                // Get ID from URL /chat/{id}
+                const getAgentId = () => {
+                    const path = window.location.pathname;
+                    const parts = path.split('/');
+                    return parts[parts.length - 1];
+                };
+
+                const agentId = getAgentId();
+
+                const fetchAgent = async () => {
+                    try {
+                        // Assuming we can search or find by ID from the full list for now as we didn't make a dedicated single GET API in list 
+                        // Actually we didn't add GET /api/agents/{id} in `main.py`, let's quickly add it via `filtered` logic or just fetch all.
+                        // Since we have `get_agents` with search, let's just fetch all and filter in client for simplicity given requirements were lightweight
+                        // OR we can make a small request if the list is huge. For now fetch all is fine.
+                        const res = await fetch('/api/agents');
+                        if (res.ok) {
+                            const agents = await res.json();
+                            agent.value = agents.find(a => a.id == agentId);
+                            if (!agent.value) {
+                                alert("智能体不存在");
+                                window.location.href = '/';
+                            }
+                        }
+                    } catch (e) {
+                        console.error(e);
+                    }
+                };
+
+                const onIframeLoad = () => {
+                    // Smooth fade in
+                    setTimeout(() => {
+                        loading.value = false;
+                    }, 500);
+                };
+
+                const goBack = () => {
+                    window.location.href = '/';
+                };
+
+                const getEmoji = (iconStr) => {
+                    if (!iconStr) return '🤖';
+                    const text = iconStr.replace(/:/g, '');
+                    const emojiMap = {
+                        'exploding_head': '🤯',
+                        'robot': '🤖',
+                        'smile': '😊',
+                        'memo': '📝',
+                        'book': '📚',
+                        'code': '👨‍💻',
+                        'web': '🌐',
+                        'chat': '💬',
+                        'settings': '⚙️',
+                        'briefcase': '💼'
+                    };
+                    return emojiMap[text] || '🤖';
+                };
+
+                onMounted(() => {
+                    fetchAgent();
+                    lucide.createIcons();
+                });
+
+                return { agent, loading, onIframeLoad, goBack, getEmoji };
+            }
+        }).mount('#app');
+    </script>
+</body>
+
+</html>

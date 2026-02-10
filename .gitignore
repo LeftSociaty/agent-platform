@@ -1,0 +1,26 @@
+
+# Environment Variables
+.env
+.user.ini
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Logs
+server.log
+*.log
+
+# System
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
